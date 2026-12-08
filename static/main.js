@@ -1,5 +1,5 @@
 /*!
- * 簡易字典 (hanja v0.1.0) - MIT License, Copyright (c) 2026 Hakata
+ * 簡易字典 (hanja v0.1.1) - MIT License, Copyright (c) 2026 Hakata
  * Hanja dictionary data (data/hanja_db.json, served via /dict) derived from libhangul (data/hanja/hanja.txt):
  * Copyright (c) 2005, 2006 Choe Hwanjin. All rights reserved. (3-Clause BSD License)
  */
@@ -13,13 +13,13 @@
  * 3. PDF 바깥(서지 상세·초록·메모 등)의 한자 드래그는 최상위 document 감지로 유지합니다.
  * 4. 풀이 팝업은 코어 공용 팝오버(api.popover.open)를 사용해 한지 텍스처·경계 보정·닫기 동작을 통일합니다.
  * 5. 사전 원본은 data/hanja_db.json 하나이며, 시작 시 /dict에서 압축본을 받아 메모리에 두고
- *    연속 2자 이상 한자어는 /lookup(SQLite 확장 사전)으로 조회합니다.
+ *    연속 2자 이상 한자어는 /lookup(확장 사전)으로 조회합니다.
  */
 'use strict';
 
 let __hanjaApi = null;
 const __HANJA_ADDON_ID = 'hanja';
-const __HANJA_VERSION = '0.1.0'; // tools/bump_version.py가 addon.json과 동기화
+const __HANJA_VERSION = '0.1.1'; // tools/bump_version.py가 addon.json과 동기화
 const __HANJA_NAVER_URL = 'https://hanja.dict.naver.com/#/search?query=';
 const __HANJA_CJK_RE = new RegExp('[\\u2E80-\\u2FD5\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF]');
 
@@ -71,11 +71,27 @@ function __hanjaCanWrite() {
   return !!__hanjaApi.canWrite();
 }
 
+function __hanjaIcon(name, size) {
+  if (__hanjaApi && typeof __hanjaApi.icon === 'function') {
+    return __hanjaApi.icon(name, size || 14);
+  }
+  return '';
+}
+
 function __hanjaSelfIcon(size) {
   if (__hanjaApi && typeof __hanjaApi.selfIcon === 'function') {
     return __hanjaApi.selfIcon(size || 14);
   }
   return '';
+}
+
+function __hanjaSelectionView() {
+  try {
+    const sel = __hanjaApi && __hanjaApi.selection;
+    return sel && typeof sel.view === 'function' ? String(sel.view() || '') : '';
+  } catch (_err) {
+    return '';
+  }
 }
 
 function __hanjaMaxCjkRun(text) {
@@ -367,6 +383,12 @@ async function __hanjaLoadVocab() {
   if (data && Array.isArray(data.items)) __hanjaSetVocab(data.items);
 }
 
+/**
+ * 현재 화면의 활성 논문을 정확히 판별합니다.
+ * - PDF 리더 탭(view === 'reader'): 현재 리더에 열린 논문 + 페이지
+ * - 상세/서가/컬렉션 화면: 실제로 단일 논문 1편이 열려 있거나 선택된 경우(paperIds.length === 1)에만 해당 논문
+ * - 선택이 없거나 복수 선택·설정/애드온 화면이면 현재 논문 없음({ id: '', title: '', page: 0 })
+ */
 function __hanjaCurrentPaper(paperOverride, pageOverride) {
   if (paperOverride && (paperOverride.id != null || paperOverride.paperId != null)) {
     const id = paperOverride.id != null ? paperOverride.id : paperOverride.paperId;
@@ -377,37 +399,47 @@ function __hanjaCurrentPaper(paperOverride, pageOverride) {
       page: page >= 1 ? Math.floor(page) : 0
     };
   }
-  try {
-    const r = __hanjaApi && __hanjaApi.reader;
-    const paper = r && typeof r.getCurrentPaper === 'function' ? r.getCurrentPaper() : null;
-    if (paper) {
-      const id = paper.id != null ? paper.id : paper.paperId;
-      const curPage = Number(pageOverride) || (typeof r.getCurrentPage === 'function' ? Number(r.getCurrentPage()) : 0) || 0;
-      return {
-        id: id != null ? String(id) : '',
-        title: String(paper.title || paper.filename || ''),
-        page: curPage >= 1 ? Math.floor(curPage) : 0
-      };
+
+  const view = __hanjaSelectionView();
+
+  if (view === 'reader') {
+    try {
+      const r = __hanjaApi && __hanjaApi.reader;
+      const paper = r && typeof r.getCurrentPaper === 'function' ? r.getCurrentPaper() : null;
+      if (paper && (paper.id != null || paper.paperId != null)) {
+        const id = paper.id != null ? paper.id : paper.paperId;
+        const curPage = Number(pageOverride) || (typeof r.getCurrentPage === 'function' ? Number(r.getCurrentPage()) : 0) || 0;
+        return {
+          id: String(id),
+          title: String(paper.title || paper.filename || ''),
+          page: curPage >= 1 ? Math.floor(curPage) : 0
+        };
+      }
+    } catch (_err) {
+      // 리더 정보 없음
     }
-  } catch (_err) {
-    // 리더가 닫혀 있음
+    return { id: '', title: '', page: 0 };
   }
-  try {
-    const sel = __hanjaApi && __hanjaApi.selection;
-    const ids = sel && typeof sel.paperIds === 'function' ? sel.paperIds() : null;
-    if (Array.isArray(ids) && ids.length === 1 && ids[0] != null) {
-      const pid = ids[0];
-      const pApi = __hanjaApi && __hanjaApi.paper;
-      const p = pApi && typeof pApi.get === 'function' ? pApi.get(pid) : null;
-      return {
-        id: String(pid),
-        title: String((p && (p.title || p.filename)) || ''),
-        page: 0
-      };
+
+  if (view === 'detail' || view === 'library' || view === 'collection') {
+    try {
+      const sel = __hanjaApi && __hanjaApi.selection;
+      const ids = sel && typeof sel.paperIds === 'function' ? sel.paperIds() : null;
+      if (Array.isArray(ids) && ids.length === 1 && ids[0] != null) {
+        const pid = ids[0];
+        const pApi = __hanjaApi && __hanjaApi.paper;
+        const p = pApi && typeof pApi.get === 'function' ? pApi.get(pid) : null;
+        return {
+          id: String(pid),
+          title: String((p && (p.title || p.filename)) || ''),
+          page: 0
+        };
+      }
+    } catch (_err) {
+      // 선택 정보 없음
     }
-  } catch (_err) {
-    // 선택 정보 없음
   }
+
   return { id: '', title: '', page: 0 };
 }
 
@@ -420,12 +452,22 @@ async function __hanjaOpenPaperPage(paperId, page) {
   const numId = Number(paperId);
   if (!Number.isFinite(numId) || numId <= 0 || !__hanjaApi) return;
   const targetPage = Math.max(1, Number(page) || 1);
+  const view = __hanjaSelectionView();
+  const cur = __hanjaCurrentPaper();
+  const sameReaderPaper = view === 'reader' && Number(cur.id) === numId;
+
   if (__hanjaApi.reader && typeof __hanjaApi.reader.open === 'function') {
-    const opened = await __hanjaApi.reader.open(numId, { page: targetPage, preserveInspector: true });
+    // 다른 논문은 바로 옆 새 탭으로 열어 탭 히스토리가 꼬이지 않게 하고,
+    // 이미 보고 있는 같은 논문이면 현재 탭에서 해당 페이지로 바로 이동
+    const opened = await __hanjaApi.reader.open(numId, {
+      page: targetPage,
+      newTab: !sameReaderPaper,
+      preserveInspector: true
+    });
     if (opened) return;
   }
   if (__hanjaApi.paper && typeof __hanjaApi.paper.openDetail === 'function') {
-    await __hanjaApi.paper.openDetail(numId);
+    await __hanjaApi.paper.openDetail(numId, { newTab: true });
   }
 }
 
@@ -591,8 +633,8 @@ function __hanjaMountWorkspace(container, opts) {
 
     container.innerHTML = `
       <div class="addon-hanja-workspace">
-        <div class="addon-hanja-quick-toggle">
-          <span class="addon-hanja-quick-toggle-label">드래그 팝업</span>
+        <div class="addon-hanja-toggle-row">
+          <span class="addon-hanja-toggle-label">드래그 팝업</span>
           <button type="button"
                   class="pd-switch ${isDragOn ? 'is-on' : ''}"
                   data-role="hanja-drag-switch"
@@ -602,32 +644,44 @@ function __hanjaMountWorkspace(container, opts) {
             <span class="pd-switch-knob"></span>
           </button>
         </div>
-        <div class="addon-hanja-search-bar">
-          <div class="addon-hanja-search-input-wrap">
-            <input type="text" class="form-input addon-hanja-input-sm" data-role="search-input"
-                   placeholder="한자 또는 한글 독음·훈 검색" aria-label="한자 또는 독음 검색" autocomplete="off" />
-            <button type="button" class="addon-hanja-search-clear" data-role="search-clear"
-                    aria-label="검색어 지우기" style="display: none;">✕</button>
-          </div>
+
+        <div class="addon-hanja-search">
+          <span class="addon-hanja-search-ico" aria-hidden="true">${__hanjaIcon('search', 14)}</span>
+          <input type="text" class="form-input addon-hanja-search-input" data-role="search-input"
+                 placeholder="한자 · 음 · 훈 검색" aria-label="한자 또는 독음 검색" autocomplete="off" />
+          <button type="button" class="addon-hanja-search-clear" data-role="search-clear"
+                  aria-label="검색어 지우기" hidden>${__hanjaIcon('x', 13)}</button>
         </div>
-        <div class="addon-hanja-search-stage" data-role="search-stage" style="display: none;">
+
+        <div class="addon-hanja-search-stage" data-role="search-stage" hidden>
           <div class="addon-hanja-quick-res" data-role="search-res"></div>
         </div>
+
         <div class="addon-hanja-vocab" data-role="vocab-stage">
-          <div class="addon-hanja-vocab-views" role="tablist">
-            <button type="button" data-view="vocab" role="tab">漢字 수첩</button>
-            <button type="button" data-view="history" role="tab">최근 찾은 한자</button>
+          <div class="settings-segment-group addon-hanja-tabs" role="tablist" aria-label="보기 전환">
+            <button type="button" class="btn-segment" data-view="vocab" role="tab">漢字 수첩</button>
+            <button type="button" class="btn-segment" data-view="history" role="tab">최근 기록</button>
           </div>
-          <div class="addon-hanja-vocab-bar">
-            <div class="addon-hanja-vocab-scope" role="tablist">
-              <button type="button" data-scope="paper" role="tab">현재 논문</button>
-              <button type="button" data-scope="all" role="tab">전체</button>
+
+          <div class="addon-hanja-subbar">
+            <div class="addon-hanja-scope-inline" role="tablist" aria-label="범위 선택">
+              <button type="button" class="addon-hanja-scope-btn" data-scope="paper" role="tab">이 논문</button>
+              <span class="addon-hanja-scope-sep" data-role="scope-sep" aria-hidden="true">·</span>
+              <button type="button" class="addon-hanja-scope-btn" data-scope="all" role="tab">전체</button>
+              <span class="addon-hanja-count" data-role="count"></span>
             </div>
-            <button type="button" class="addon-hanja-vocab-export">CSV 내보내기</button>
-            <button type="button" class="addon-hanja-vocab-clear">기록 지우기</button>
+            <div class="addon-hanja-subbar-actions">
+              <button type="button" class="addon-hanja-ghost-btn addon-hanja-vocab-export" title="CSV로 내보내기">
+                ${__hanjaIcon('download', 12)}<span>CSV</span>
+              </button>
+              <button type="button" class="addon-hanja-ghost-btn addon-hanja-vocab-clear" title="조회 기록 비우기">
+                ${__hanjaIcon('trash-2', 12)}<span>비우기</span>
+              </button>
+            </div>
           </div>
-          <div class="addon-hanja-vocab-meta"></div>
-          <div class="addon-hanja-vocab-list"></div>
+
+          <div class="addon-hanja-context-line" data-role="context-line" hidden></div>
+          <div class="addon-hanja-list" data-role="list"></div>
         </div>
       </div>
     `;
@@ -639,6 +693,11 @@ function __hanjaMountWorkspace(container, opts) {
     const searchStage = wrap.querySelector('[data-role="search-stage"]');
     const searchRes = wrap.querySelector('[data-role="search-res"]');
     const vocabStage = wrap.querySelector('[data-role="vocab-stage"]');
+    const contextLine = wrap.querySelector('[data-role="context-line"]');
+    const countEl = wrap.querySelector('[data-role="count"]');
+    const listEl = wrap.querySelector('[data-role="list"]');
+    const paperScopeBtn = wrap.querySelector('[data-scope="paper"]');
+    const scopeSep = wrap.querySelector('[data-role="scope-sep"]');
 
     if (dragSwitch) {
       dragSwitch.addEventListener('click', async (ev) => {
@@ -678,17 +737,17 @@ function __hanjaMountWorkspace(container, opts) {
 
     const runSearch = async () => {
       const q = inputEl.value.trim();
-      clearSearchBtn.style.display = q ? 'inline-flex' : 'none';
+      clearSearchBtn.hidden = !q;
       if (!q) {
-        searchStage.style.display = 'none';
+        searchStage.hidden = true;
         searchRes.innerHTML = '';
-        vocabStage.style.display = 'flex';
+        vocabStage.hidden = false;
         paint();
         return;
       }
 
-      vocabStage.style.display = 'none';
-      searchStage.style.display = 'flex';
+      vocabStage.hidden = true;
+      searchStage.hidden = false;
       const mySeq = ++searchSeq;
 
       const isCjk = __HANJA_CJK_RE.test(__hanjaNorm(q));
@@ -706,7 +765,7 @@ function __hanjaMountWorkspace(container, opts) {
         searchRes.innerHTML = `
           <div class="addon-hanja-empty">
             내장 결과가 없습니다.
-            <button type="button" class="addon-hanja-naver-link" data-role="naver-fallback">네이버 사전 열기 ↗</button>
+            <button type="button" class="addon-hanja-naver-link" data-role="naver-fallback">네이버 사전 열기</button>
           </div>
         `;
         const fb = searchRes.querySelector('[data-role="naver-fallback"]');
@@ -745,6 +804,7 @@ function __hanjaMountWorkspace(container, opts) {
     }));
 
     wrap.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.scope === 'paper' && !paper.id) return;
       scope = b.dataset.scope;
       paint();
     }));
@@ -761,7 +821,7 @@ function __hanjaMountWorkspace(container, opts) {
       const onlyPaper = scope === 'paper' && paper.id;
       const ok = typeof __hanjaApi.confirm === 'function'
         ? await __hanjaApi.confirm({
-          title: '조회 기록 지우기',
+          title: '조회 기록 비우기',
           body: onlyPaper ? `'${paper.title || `논문 #${paper.id}`}'에서 찾은 기록을 지웁니다.` : '모든 논문의 조회 기록을 지웁니다.',
           confirmText: '지우기',
           danger: true,
@@ -776,7 +836,7 @@ function __hanjaMountWorkspace(container, opts) {
       }
     });
 
-    wrap.querySelector('.addon-hanja-vocab-list').addEventListener('click', async (ev) => {
+    listEl.addEventListener('click', async (ev) => {
       const jump = ev.target.closest && ev.target.closest('[data-open-paper]');
       if (jump) {
         ev.stopPropagation();
@@ -836,74 +896,109 @@ function __hanjaMountWorkspace(container, opts) {
       }
 
       const writable = __hanjaCanWrite();
+      const hasPaper = !!paper.id;
+      const curView = __hanjaSelectionView();
+
       wrap.querySelectorAll('[data-view]').forEach((b) => {
         const on = b.dataset.view === view;
-        b.classList.toggle('is-active', on);
+        b.classList.toggle('active', on);
         b.setAttribute('aria-selected', String(on));
       });
+
+      paperScopeBtn.hidden = !hasPaper;
+      scopeSep.hidden = !hasPaper;
       wrap.querySelectorAll('[data-scope]').forEach((b) => {
         const on = b.dataset.scope === scope;
         b.classList.toggle('is-active', on);
         b.setAttribute('aria-selected', String(on));
-        if (b.dataset.scope === 'paper') b.disabled = !paper.id;
       });
+
       const items = visible();
       const exportBtn = wrap.querySelector('.addon-hanja-vocab-export');
       const clearBtn = wrap.querySelector('.addon-hanja-vocab-clear');
-      exportBtn.style.display = view === 'vocab' ? '' : 'none';
-      clearBtn.style.display = view === 'history' ? '' : 'none';
-      exportBtn.disabled = items.length === 0;
-      clearBtn.disabled = items.length === 0 || !writable;
-      const where = scope === 'paper' && paper.id ? `${paper.title || `논문 #${paper.id}`} · ` : '전체 ';
-      wrap.querySelector('.addon-hanja-vocab-meta').textContent = view === 'vocab'
-        ? `${where}${items.length}개`
-        : `${where}${items.length}개${__hanjaSettings.record_history === 'false' ? ' · 기록 꺼짐(설정)' : ''}`;
+      exportBtn.hidden = view !== 'vocab' || items.length === 0;
+      clearBtn.hidden = view !== 'history' || items.length === 0 || !writable;
 
-      const linkLine = (it) => {
+      countEl.textContent = String(items.length);
+
+      const notes = [];
+      if (scope === 'paper' && hasPaper) {
+        notes.push(paper.title || `논문 #${paper.id}`);
+      }
+      if (view === 'history' && __hanjaSettings.record_history === 'false') {
+        notes.push('조회 기록 꺼짐');
+      }
+      if (notes.length) {
+        contextLine.textContent = notes.join(' · ');
+        contextLine.title = notes.join(' · ');
+        contextLine.hidden = false;
+      } else {
+        contextLine.hidden = true;
+      }
+
+      const linkIcon = __hanjaIcon('arrow-up-right', 11);
+      const delIcon = __hanjaIcon('x', 13);
+
+      const metaLine = (it) => {
+        const parts = [];
         const pid = String(it.paper_id || '');
         const page = Number(it.page) || 0;
-        const hasPaper = !!pid;
-        if (scope === 'all' && (it.paper_title || hasPaper)) {
+        const isSameReader = curView === 'reader' && pid && pid === paper.id;
+
+        if (scope === 'all' && (it.paper_title || pid)) {
           const title = it.paper_title || `논문 #${pid}`;
           const label = page > 0 ? `${title} · p.${page}` : title;
-          return hasPaper
-            ? `<div class="addon-hanja-vocab-paper"><button type="button" class="addon-hanja-jump-link" data-open-paper="${__hanjaEsc(pid)}" data-open-page="${page}">${__hanjaEsc(label)} ↗</button></div>`
-            : `<div class="addon-hanja-vocab-paper">${__hanjaEsc(label)}</div>`;
+          if (pid) {
+            parts.push(
+              `<button type="button" class="addon-hanja-jump" data-open-paper="${__hanjaEsc(pid)}" data-open-page="${page}" title="${isSameReader ? '해당 페이지로 이동' : '새 탭에서 열기'}">` +
+                `<span class="addon-hanja-jump-text">${__hanjaEsc(label)}</span>${linkIcon}` +
+              `</button>`
+            );
+          } else {
+            parts.push(`<span>${__hanjaEsc(label)}</span>`);
+          }
+        } else if (scope === 'paper' && pid && page > 0) {
+          parts.push(
+            `<button type="button" class="addon-hanja-jump" data-open-paper="${__hanjaEsc(pid)}" data-open-page="${page}" title="${isSameReader ? '해당 페이지로 이동' : '새 탭에서 열기'}">` +
+              `<span class="addon-hanja-jump-text">p.${page}</span>${linkIcon}` +
+            `</button>`
+          );
         }
-        if (scope === 'paper' && hasPaper && page > 0) {
-          return `<div class="addon-hanja-vocab-paper"><button type="button" class="addon-hanja-jump-link" data-open-paper="${__hanjaEsc(pid)}" data-open-page="${page}">p.${page} 바로가기 ↗</button></div>`;
+
+        if (view === 'history') {
+          const ago = __hanjaAgo(it.last_at);
+          const cnt = it.count > 1 ? ` · ${it.count}회` : '';
+          if (ago) parts.push(`<span class="addon-hanja-stat">${__hanjaEsc(ago + cnt)}</span>`);
         }
-        return '';
+
+        return parts.length ? `<div class="addon-hanja-item-meta">${parts.join('')}</div>` : '';
       };
 
       const empty = view === 'vocab'
-        ? (scope === 'paper' ? '이 논문에 저장한 한자가 없습니다.' : '저장한 한자가 없습니다.') + ' 풀이의 ☆를 누르면 여기에 모입니다.'
-        : (scope === 'paper' ? '이 논문에서 찾은 기록이 없습니다.' : '찾은 기록이 없습니다.') + ' 한자를 드래그하면 여기에 쌓입니다.';
+        ? (scope === 'paper' ? '이 논문에 저장한 한자가 없습니다.' : '저장한 한자가 없습니다.') + ' 풀이 팝업의 ☆로 모을 수 있습니다.'
+        : (scope === 'paper' ? '이 논문에서 찾은 기록이 없습니다.' : '찾은 기록이 없습니다.') + ' 한자를 드래그하면 여기에 남습니다.';
 
-      wrap.querySelector('.addon-hanja-vocab-list').innerHTML = !items.length
-        ? `<div class="addon-hanja-hint">${empty}</div>`
+      listEl.innerHTML = !items.length
+        ? `<div class="addon-hanja-empty">${empty}</div>`
         : items.map((it, i) => {
           const saved = __hanjaVocabKeys.has(__hanjaVocabKey(it.term, it.paper_id));
           const isChar = [...String(it.term || '')].length === 1;
           let action = '';
           if (writable) {
             action = view === 'vocab'
-              ? `<button type="button" class="addon-hanja-vocab-del" data-del="${i}" aria-label="수첩에서 지우기">✕</button>`
-              : !isChar ? '' : `<button type="button" class="addon-hanja-star addon-hanja-vocab-del${saved ? ' is-saved' : ''}" data-hstar="${i}"
+              ? `<button type="button" class="addon-hanja-row-act" data-del="${i}" aria-label="수첩에서 지우기">${delIcon || '×'}</button>`
+              : !isChar ? '' : `<button type="button" class="addon-hanja-star addon-hanja-row-act${saved ? ' is-saved' : ''}" data-hstar="${i}"
                   aria-label="${saved ? '수첩에서 빼기' : '수첩에 저장'}" aria-pressed="${saved}">${saved ? '★' : '☆'}</button>`;
           }
-          const stat = view === 'history'
-            ? `<div class="addon-hanja-vocab-paper">${__hanjaEsc(__hanjaAgo(it.last_at))}${it.count > 1 ? ` · ${it.count}번 찾음` : ''}</div>` : '';
           return `
-          <div class="addon-hanja-vocab-item" data-lookup-term="${__hanjaEsc(it.term)}">
-            <div class="addon-hanja-vocab-main">
+          <div class="addon-hanja-item" data-lookup-term="${__hanjaEsc(it.term)}">
+            <div class="addon-hanja-item-head">
               <span class="addon-hanja-word">${__hanjaEsc(it.term)}</span>
               <span class="addon-hanja-reading">${__hanjaEsc(it.reading)}</span>
+              ${action}
             </div>
             ${it.meaning ? `<div class="addon-hanja-meaning">${__hanjaEsc(it.meaning)}</div>` : ''}
-            ${linkLine(it)}
-            ${stat}
-            ${action}
+            ${metaLine(it)}
           </div>`;
         }).join('');
     };
@@ -1044,6 +1139,8 @@ function __hanjaRenderLookupContent(targetContainer, rawText, data, opts) {
       : `<div class="addon-hanja-empty">내장 옥편에 없는 글자입니다.</div>`)
     : '';
 
+  const extIcon = __hanjaIcon('arrow-up-right', 11);
+
   targetContainer.innerHTML = `
     <div class="addon-hanja-pop-body">
       ${compHtml}
@@ -1055,7 +1152,7 @@ function __hanjaRenderLookupContent(targetContainer, rawText, data, opts) {
         <span class="addon-hanja-foot-icon">${__hanjaSelfIcon(14)}</span>
         <span class="addon-hanja-foot-label">簡易字典</span>
       </span>`}
-      <button type="button" class="addon-hanja-naver-link" data-naver-query="${__hanjaEsc(rawText)}">네이버 사전 ↗</button>
+      <button type="button" class="addon-hanja-naver-link" data-naver-query="${__hanjaEsc(rawText)}">네이버 사전${extIcon}</button>
     </div>
   `;
 
@@ -1307,12 +1404,14 @@ Paperdana.addons.define('hanja', (api) => {
       api.reader.onOpen(() => {
         __hanjaAnnotationToolActive = false;
         __hanjaLoadVocab();
+        __hanjaNotifyVocabPainters();
       });
     }
     if (typeof api.reader.onClose === 'function') {
       api.reader.onClose(() => {
         __hanjaAnnotationToolActive = false;
         __hanjaClosePopover();
+        __hanjaNotifyVocabPainters();
       });
     }
     if (typeof api.reader.onPageChange === 'function') {
@@ -1328,7 +1427,7 @@ Paperdana.addons.define('hanja', (api) => {
     },
 
     settingsPanel: {
-      // 명사형 라벨 + i 툴팁, 즉시 반영·저장 (가이드 §3.3)
+      // 코어 공식 .settings-row / .pd-switch 규칙 사용
       render: async (container, handle) => {
         const settings = await api.settings.get();
         const DEFAULTS = {
@@ -1341,26 +1440,26 @@ Paperdana.addons.define('hanja', (api) => {
         };
         __hanjaSettings.auto_selection_tooltip = cur.auto_selection_tooltip;
         __hanjaSettings.record_history = cur.record_history;
-        const infoTip = (tip) => (tip
-          ? `<span class="pd-addon-tip" tabindex="0" data-tip="${tip}" aria-label="${tip}">i</span>`
-          : '');
-        const switchRow = (key, title, on, tip = '') => `
-          <div class="pd-addon-row">
-            <div class="pd-addon-info"><span class="pd-addon-title">${title}${infoTip(tip)}</span></div>
-            <button type="button" class="pd-switch ${on ? 'is-on' : ''}" role="switch"
-                    aria-checked="${on}" aria-label="${title}" data-key="${key}">
-              <span class="pd-switch-knob"></span>
-            </button>
+
+        const switchRow = (key, title, desc, on) => `
+          <div class="settings-row addon-hanja-set-row">
+            <div class="settings-row-label">
+              <span class="settings-row-title">${title}</span>
+              <span class="addon-hanja-set-desc">${desc}</span>
+            </div>
+            <div class="settings-row-control">
+              <button type="button" class="pd-switch ${on ? 'is-on' : ''}" role="switch"
+                      aria-checked="${on}" aria-label="${title}" data-key="${key}">
+                <span class="pd-switch-knob"></span>
+              </button>
+            </div>
           </div>`;
 
         container.innerHTML = `
-          <div class="pd-addon-settings">
-            <div class="pd-addon-group">
-              <div class="pd-addon-group-header"><div class="pd-addon-group-title">한자 조회</div></div>
-              ${switchRow('auto_selection_tooltip', '드래그 팝업', cur.auto_selection_tooltip === 'true', 'PDF나 서지 화면에서 한자를 드래그하면 훈·음 팝업을 띄웁니다.')}
-              ${switchRow('record_history', '조회 기록', cur.record_history === 'true', "드래그해 찾은 한자를 漢字 수첩의 '최근 찾은 한자'에 남깁니다.")}
-            </div>
-            <div class="pd-addon-reset-row">
+          <div class="addon-hanja-settings">
+            ${switchRow('auto_selection_tooltip', '드래그 팝업', 'PDF나 서지 화면에서 한자를 드래그하면 훈·음 팝업을 띄웁니다.', cur.auto_selection_tooltip === 'true')}
+            ${switchRow('record_history', '조회 기록', '드래그해 찾은 한자를 최근 기록에 남깁니다.', cur.record_history === 'true')}
+            <div class="addon-hanja-set-reset">
               <button type="button" class="btn btn-secondary btn-sm" id="btnResetSettings">기본값 복원</button>
             </div>
           </div>
@@ -1379,44 +1478,12 @@ Paperdana.addons.define('hanja', (api) => {
           ]);
         }
 
-        // i 툴팁: 패널(overflow)에 잘리지 않도록 화면 기준(fixed)으로 띄우고, 가장자리에서는 안쪽으로 밀어 넣음
-        let tipEl = document.getElementById('hanjaTipBubble');
-        if (!tipEl) {
-          tipEl = document.createElement('div');
-          tipEl.id = 'hanjaTipBubble';
-          tipEl.className = 'pd-addon-tip-bubble';
-          tipEl.setAttribute('role', 'tooltip');
-          document.body.appendChild(tipEl);
-        }
-        const hideTip = () => { tipEl.classList.remove('is-on'); };
-        const showTip = (el) => {
-          tipEl.textContent = el.dataset.tip || '';
-          tipEl.classList.add('is-on');
-          const r = el.getBoundingClientRect();
-          const w = tipEl.offsetWidth;
-          const h = tipEl.offsetHeight;
-          const vw = document.documentElement.clientWidth || window.innerWidth;
-          const gap = 8;
-          const left = Math.max(gap, Math.min(r.left + r.width / 2 - w / 2, vw - w - gap));
-          const above = r.top - h - 6 >= gap;
-          tipEl.style.left = `${left}px`;
-          tipEl.style.top = `${above ? r.top - h - 6 : r.bottom + 6}px`;
-        };
-        container.querySelectorAll('.pd-addon-tip').forEach((el) => {
-          el.addEventListener('mouseenter', () => showTip(el));
-          el.addEventListener('focus', () => showTip(el));
-          el.addEventListener('mouseleave', hideTip);
-          el.addEventListener('blur', hideTip);
-        });
-        container.addEventListener('scroll', hideTip, true);
-
         let isResetting = false;
         const paintSwitch = (btn, on) => {
           btn.classList.toggle('is-on', on);
           btn.setAttribute('aria-checked', String(on));
         };
 
-        // 스위치: 누르는 즉시 반영·저장, 실패하면 되돌림
         container.querySelectorAll('.pd-switch[data-key]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             if (btn.classList.contains('is-pending') || isResetting) return;
@@ -1438,7 +1505,6 @@ Paperdana.addons.define('hanja', (api) => {
           });
         });
 
-        // 기본값 복원: 진행 중 입력을 막고 화면을 먼저 맞춘 뒤 한 번에 저장
         const resetBtn = container.querySelector('#btnResetSettings');
         resetBtn.addEventListener('click', async () => {
           if (isResetting) return;
