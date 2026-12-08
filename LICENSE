@@ -25,7 +25,7 @@ Third-Party Open Source Dictionary Data Notice (libhangul hanja.txt)
 ================================================================================
 
 This add-on bundles Korean Hanja dictionary data (훈·음 and 한자어 독음 data in
-`data/hanja_db.json` and `data/hanja_ext.sqlite3`) derived from the `libhangul`
+`data/hanja_db.json` and `data/hanja_ext.txt`) derived from the `libhangul`
 project (https://github.com/libhangul/libhangul/blob/main/data/hanja/hanja.txt),
 which is distributed under the 3-Clause BSD License:
 
@@ -60,7 +60,7 @@ POSSIBILITY OF SUCH DAMAGE.
 Third-Party Data Notice (Unicode Unihan Database)
 ================================================================================
 
-`data/hanja_ext.sqlite3` contains radical, total stroke count, English
+`data/hanja_ext.txt` contains radical, total stroke count, English
 definition and variant data derived from the Unicode Unihan Database, version
 18.0.0 (https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip), fields kRSUnicode,
 kTotalStrokes, kDefinition, kTraditionalVariant, kSimplifiedVariant,

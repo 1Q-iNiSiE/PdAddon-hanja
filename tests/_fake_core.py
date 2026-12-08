@@ -15,6 +15,7 @@ import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+_SHARED_PC_DIR = Path(tempfile.mkdtemp(prefix="hanja_pc_cache_"))
 
 
 class FakeRouter:
@@ -67,6 +68,12 @@ class FakeSdk:
     def library_data_dir(self, create: bool = True) -> Path:
         """library_dir() 별칭 (코어 sdk.py와 동일)."""
         return self.library_dir(create=create)
+
+    def pc_dir(self, create: bool = True) -> Path:
+        """이 PC 로컬 캐시 디렉터리 (코어 sdk.py와 동일)."""
+        if create:
+            _SHARED_PC_DIR.mkdir(parents=True, exist_ok=True)
+        return _SHARED_PC_DIR
 
     def delete_library_data(self) -> bool:
         """서재의 addons/<id>/ 폴더를 삭제 (코어 sdk.py와 동일)."""

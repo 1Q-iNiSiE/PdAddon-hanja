@@ -7,7 +7,7 @@
 | 확장 사전 다시 만들기 | `python tools/build_dict.py` (실제로 내려받아 다시 만듦) |
 | 빌드 | `python package.py` → `dist/hanja-<버전>.zip` |
 
-- 직접 고치는 사전 원본은 `data/hanja_db.json`, `data/hanja_ext.sqlite3`는 `build_dict.py`가 만드는 생성물입니다. `static/main.js`에 사전 데이터를 직접 넣지 마세요.
+- 직접 고치는 사전 원본은 `data/hanja_db.json`, `data/hanja_ext.txt`는 `build_dict.py`가 만드는 생성물입니다(런타임에 `sdk.pc_dir()`에 SQLite 색인으로 자동 캐시). `static/main.js`에 사전 데이터를 직접 넣지 마세요.
 - 버전 원본은 `addon.json`이고 `tests/test_consistency.py`가 어긋남을 잡습니다.
 - 백엔드(`router.py`)가 바뀐 업데이트는 앱을 완전히 재시작해야 반영됩니다.
 - 사전 데이터 출처·라이선스(libhangul BSD, Unicode Unihan)는 `LICENSE`에 있습니다.

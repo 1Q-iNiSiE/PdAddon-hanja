@@ -5,7 +5,8 @@ Paperdana 簡易字典 (hanja) 애드온 백엔드 라우터.
 지원 기능:
 1. GET /lookup?q=<텍스트>:
    - 직접 다듬은 원본 사전(data/hanja_db.json)을 우선 조회하고, 없는 한자·한자어는
-     확장 사전(data/hanja_ext.sqlite3: libhangul 한자 2만 자·한자어 23만 개, Unihan 부수·획수)에서 찾습니다.
+     확장 사전(data/hanja_ext.txt → sdk.pc_dir()/hanja_ext.sqlite3 자동 색인 캐시:
+     libhangul 한자 2만 자·한자어 23만 개, Unihan 부수·획수)에서 찾습니다.
    - 한자어는 선택 영역을 왼쪽부터 가장 긴 단어로 끊어 읽어 찾습니다 (예: 以實事求是爲 → 實事求是).
    - HWP/LaTeX PDF 등에서 흔히 발생하는 한자 호환용 자모(CJK Compatibility Ideographs, U+F900~U+FAFF)를
      NFKC 정규화로 표준 통합 한자(U+4E00~U+9FFF)로 자동 변환하여 조회 누락을 방지합니다.
@@ -26,10 +27,13 @@ Paperdana 簡易字典 (hanja) 애드온 백엔드 라우터.
 from __future__ import annotations
 
 import functools
+import hashlib
 import inspect
 import json
 import re
+import shutil
 import sqlite3
+import threading
 import time
 import unicodedata
 from datetime import datetime, timezone
@@ -45,7 +49,8 @@ router = sdk.router()
 
 ADDON_ROOT = Path(__file__).resolve().parent
 HANJA_JSON_PATH = ADDON_ROOT / "data" / "hanja_db.json"
-HANJA_EXT_PATH = ADDON_ROOT / "data" / "hanja_ext.sqlite3"
+HANJA_EXT_TXT_PATH = ADDON_ROOT / "data" / "hanja_ext.txt"
+HANJA_EXT_SQLITE_FALLBACK = ADDON_ROOT / "data" / "hanja_ext.sqlite3"
 CJK_RE = re.compile(r"[⺀-⿕㐀-䶿一-鿿豈-﫿]")
 MAX_WORD_LEN = 13  # libhangul 최장 한자어 길이
 MAX_COMPOUNDS = 6
@@ -74,6 +79,8 @@ def _public(entry: Dict[str, Any]) -> Dict[str, Any]:
 
 _CACHED_DB: Dict[str, Any] | None = None
 _CACHED_COMPACT: Dict[str, Any] | None = None
+_EXT_DB_LOCK = threading.Lock()
+_CACHED_EXT_DB: Path | None = None
 
 
 def _normalize_cjk(text: str) -> str:
@@ -95,12 +102,134 @@ def _load_json_db() -> Dict[str, Any]:
         return {"characters": {}, "compounds": {}}
 
 
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while True:
+            chunk = f.read(65536)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _ext_cache_matches(db_path: Path, digest: str) -> bool:
+    if not db_path.is_file():
+        return False
+    try:
+        conn = sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True)
+        try:
+            row = conn.execute("SELECT value FROM meta WHERE key = 'source_sha256'").fetchone()
+            return bool(row and row[0] == digest)
+        finally:
+            conn.close()
+    except Exception:
+        return False
+
+
+def _build_ext_cache(src: Path, dst: Path, digest: str) -> None:
+    """순수 텍스트 확장 사전(data/hanja_ext.txt)을 sdk.pc_dir()의 SQLite 색인으로 빌드합니다."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".tmp")
+    if tmp.exists():
+        tmp.unlink(missing_ok=True)
+
+    buckets: Dict[str, List[tuple]] = {
+        "meta": [],
+        "chars": [],
+        "curated_fill": [],
+        "compounds": [],
+        "variants": [],
+    }
+    section: str | None = None
+    with src.open("r", encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.rstrip("\r\n")
+            if not line:
+                continue
+            if line.startswith("[") and line.endswith("]"):
+                key = line[1:-1]
+                section = key if key in buckets else None
+                continue
+            if section is None:
+                continue
+            parts = line.split("\t")
+            if section == "meta" and len(parts) >= 2:
+                buckets["meta"].append((parts[0], parts[1]))
+            elif section == "chars" and len(parts) >= 6:
+                buckets["chars"].append((parts[0], parts[1], parts[2], parts[3], parts[4], int(parts[5] or 0)))
+            elif section == "curated_fill" and len(parts) >= 3:
+                buckets["curated_fill"].append((parts[0], parts[1], int(parts[2] or 0)))
+            elif section == "compounds" and len(parts) >= 3:
+                buckets["compounds"].append((parts[0], parts[1], parts[2]))
+            elif section == "variants" and len(parts) >= 6:
+                buckets["variants"].append((parts[0], parts[1], parts[2], parts[3], parts[4], parts[5]))
+
+    buckets["meta"].append(("source_sha256", digest))
+
+    conn = sqlite3.connect(tmp)
+    try:
+        conn.execute("PRAGMA journal_mode = OFF")
+        conn.execute("PRAGMA synchronous = OFF")
+        conn.executescript("""
+            CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
+            CREATE TABLE chars (hanja TEXT PRIMARY KEY, hun TEXT, eum TEXT, meaning TEXT,
+                                radical TEXT, strokes INTEGER) WITHOUT ROWID;
+            CREATE TABLE curated_fill (hanja TEXT PRIMARY KEY, radical TEXT, strokes INTEGER) WITHOUT ROWID;
+            CREATE TABLE compounds (word TEXT PRIMARY KEY, reading TEXT, note TEXT) WITHOUT ROWID;
+            CREATE TABLE variants (hanja TEXT PRIMARY KEY, trad TEXT, jold TEXT, simp TEXT, jnew TEXT,
+                                   other TEXT) WITHOUT ROWID;
+        """)
+        with conn:
+            conn.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", buckets["meta"])
+            conn.executemany("INSERT OR REPLACE INTO chars VALUES (?, ?, ?, ?, ?, ?)", buckets["chars"])
+            conn.executemany("INSERT OR REPLACE INTO curated_fill VALUES (?, ?, ?)", buckets["curated_fill"])
+            conn.executemany("INSERT OR REPLACE INTO compounds VALUES (?, ?, ?)", buckets["compounds"])
+            conn.executemany("INSERT OR REPLACE INTO variants VALUES (?, ?, ?, ?, ?, ?)", buckets["variants"])
+    finally:
+        conn.close()
+
+    for attempt in range(5):
+        try:
+            tmp.replace(dst)
+            return
+        except OSError:
+            time.sleep(0.05 * (attempt + 1))
+    shutil.copyfile(tmp, dst)
+    tmp.unlink(missing_ok=True)
+
+
+def _ensure_ext_db() -> Path | None:
+    """확장 사전 SQLite 경로를 반환합니다. data/hanja_ext.txt가 있으면 sdk.pc_dir()에 자동 색인 캐시."""
+    global _CACHED_EXT_DB
+    if _CACHED_EXT_DB is not None and _CACHED_EXT_DB.is_file():
+        return _CACHED_EXT_DB
+    with _EXT_DB_LOCK:
+        if _CACHED_EXT_DB is not None and _CACHED_EXT_DB.is_file():
+            return _CACHED_EXT_DB
+        if HANJA_EXT_TXT_PATH.is_file():
+            try:
+                digest = _file_sha256(HANJA_EXT_TXT_PATH)
+                cache_path = Path(sdk.pc_dir(create=True)) / "hanja_ext.sqlite3"
+                if not _ext_cache_matches(cache_path, digest):
+                    _build_ext_cache(HANJA_EXT_TXT_PATH, cache_path, digest)
+                _CACHED_EXT_DB = cache_path
+                return cache_path
+            except Exception:
+                return None
+        if HANJA_EXT_SQLITE_FALLBACK.is_file():
+            _CACHED_EXT_DB = HANJA_EXT_SQLITE_FALLBACK
+            return HANJA_EXT_SQLITE_FALLBACK
+        return None
+
+
 def _ext_query(sql: str, params: Iterable[Any] = ()) -> List[sqlite3.Row]:
-    """확장 사전(tools/build_dict.py가 생성)을 읽기 전용으로 조회합니다. 파일이 없으면 빈 결과."""
-    if not HANJA_EXT_PATH.is_file():
+    """확장 사전(data/hanja_ext.txt → pc_dir SQLite 색인)을 읽기 전용으로 조회합니다."""
+    db_path = _ensure_ext_db()
+    if db_path is None:
         return []
     try:
-        conn = sqlite3.connect(HANJA_EXT_PATH.as_uri() + "?mode=ro", uri=True)
+        conn = sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True)
         try:
             conn.row_factory = sqlite3.Row
             return conn.execute(sql, tuple(params)).fetchall()

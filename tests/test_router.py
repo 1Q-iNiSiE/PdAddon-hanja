@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import tempfile
 import unittest
 from contextlib import closing
+from pathlib import Path
 
 from _fake_core import ROOT, load
 
 router = load("router")
 DB = json.loads((ROOT / "data" / "hanja_db.json").read_text(encoding="utf-8"))
-EXT_PATH = ROOT / "data" / "hanja_ext.sqlite3"
 
 
 def ext_one(sql: str, *params):
-    with closing(sqlite3.connect(EXT_PATH)) as db:
+    db_path = router._ensure_ext_db()
+    assert db_path is not None
+    with closing(sqlite3.connect(db_path)) as db:
         return db.execute(sql, params).fetchone()
 
 
@@ -63,7 +66,7 @@ class LookupTest(unittest.TestCase):
 
 
 class ExtendedDictTest(unittest.TestCase):
-    """data/hanja_ext.sqlite3 (tools/build_dict.py 생성)"""
+    """data/hanja_ext.txt → sdk.pc_dir() 자동 SQLite 색인 캐시 (tools/build_dict.py 생성)"""
 
     def test_extended_char(self):
         # 다듬은 사전에 없는 희귀자: libhangul 음 + Unihan 부수·획수
@@ -175,6 +178,31 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual(routes[("GET", "/dict")][1], 2)
         self.assertEqual(routes[("GET", "/lookup")][1], 2)
         self.assertEqual(routes[("POST", "/vocab")][1], "3a")
+
+
+class ExtCacheTest(unittest.TestCase):
+    def test_builds_and_reuses_sqlite_cache_in_pc_dir(self):
+        r = load("router")
+        fresh_pc = Path(tempfile.mkdtemp(prefix="hanja_pc_isolated_"))
+        r.sdk.pc_dir = lambda create=True: fresh_pc
+        r._CACHED_EXT_DB = None
+
+        db_path = r._ensure_ext_db()
+        self.assertEqual(db_path, fresh_pc / "hanja_ext.sqlite3")
+        self.assertTrue(db_path.is_file())
+        self.assertEqual(r.lookup_hanja(q="賟")["characters"][0]["eum"], "전")
+
+        # 재호출 시 캐시 파일을 재사용 (mtime 유지)
+        mtime_before = db_path.stat().st_mtime_ns
+        r._CACHED_EXT_DB = None
+        self.assertEqual(r._ensure_ext_db(), db_path)
+        self.assertEqual(db_path.stat().st_mtime_ns, mtime_before)
+
+        # 깨진 캐시 파일이면 자동으로 다시 생성
+        db_path.write_bytes(b"corrupt")
+        r._CACHED_EXT_DB = None
+        self.assertEqual(r._ensure_ext_db(), db_path)
+        self.assertEqual(r.lookup_hanja(q="賟")["characters"][0]["eum"], "전")
 
 
 if __name__ == "__main__":

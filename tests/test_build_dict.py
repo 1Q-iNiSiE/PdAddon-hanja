@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
-import sqlite3
 import unittest
-from contextlib import closing
 
 from _fake_core import ROOT
 
@@ -46,8 +44,19 @@ class ResolveReadingsTest(unittest.TestCase):
 
 class BuiltFileTest(unittest.TestCase):
     def test_ext_db_built_from_pinned_sources(self):
-        with closing(sqlite3.connect(ROOT / "data" / "hanja_ext.sqlite3")) as db:
-            meta = dict(db.execute("SELECT key, value FROM meta"))
+        meta = {}
+        in_meta = False
+        with (ROOT / "data" / "hanja_ext.txt").open("r", encoding="utf-8") as f:
+            for raw in f:
+                line = raw.rstrip("\r\n")
+                if line.startswith("[") and line.endswith("]"):
+                    in_meta = line == "[meta]"
+                    if not in_meta and meta:
+                        break
+                    continue
+                if in_meta and "\t" in line:
+                    k, v = line.split("\t", 1)
+                    meta[k] = v
         self.assertEqual(meta["libhangul_commit"], build.LIBHANGUL_COMMIT)
         self.assertEqual(meta["unihan_version"], "18.0.0")
         self.assertIn("BSD", meta["license"])

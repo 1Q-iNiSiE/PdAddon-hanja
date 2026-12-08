@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""확장 사전(data/hanja_ext.sqlite3)을 원본 데이터에서 다시 만듭니다.
+"""확장 사전(data/hanja_ext.txt)을 원본 데이터에서 다시 만듭니다.
 
     python tools/build_dict.py
 
 - 직접 다듬은 원본 data/hanja_db.json은 읽기만 하고 고치지 않습니다. 런타임에서는 항상 그쪽이 우선합니다.
+- Paperdana 코어 애드온 설치기(_ALLOWED_EXT)가 허용하는 순수 텍스트(.txt) 포맷으로 배포하며,
+  런타임(router.py)이 최초 조회 시 sdk.pc_dir()에 SQLite 색인을 자동 생성해 캐시합니다.
 - 원본은 버전과 SHA-256을 고정해 내려받으므로, 누가 언제 돌려도 같은 결과가 나옵니다.
   내려받은 파일은 OS 임시 폴더(hanja_sources/)에 캐시합니다.
 
@@ -21,9 +23,7 @@ import hashlib
 import json
 import re
 import shutil
-import sqlite3
 import sys
-from contextlib import closing
 import tempfile
 import unicodedata
 import urllib.request
@@ -33,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CURATED_PATH = ROOT / "data" / "hanja_db.json"
-OUT_PATH = ROOT / "data" / "hanja_ext.sqlite3"
+OUT_PATH = ROOT / "data" / "hanja_ext.txt"
 CACHE = Path(tempfile.gettempdir()) / "hanja_sources"
 
 LIBHANGUL_COMMIT = "23d2cd9d10d516d523d60c562dbcc7ea08139a09"
@@ -251,30 +251,30 @@ def main() -> int:
     var_rows = [(ch, r["trad"], r["jold"], r["simp"], r["jnew"], r["other"]) for ch, r in variants.items()
                 if ch in known_chars or any(c in known_chars for c in "".join(r.values()))]
 
+    def _clean(val: object) -> str:
+        return str(val).replace("\t", " ").replace("\r", " ").replace("\n", " ")
+
+    meta_rows = [
+        ("libhangul_commit", LIBHANGUL_COMMIT),
+        ("unihan_version", "18.0.0"),
+        ("license", "libhangul hanja.txt: 3-Clause BSD, (c) 2005, 2006 Choe Hwanjin. "
+                    "Unihan: Unicode License v3, (c) Unicode, Inc."),
+    ]
+    sections = [
+        ("meta", meta_rows),
+        ("chars", sorted(char_rows)),
+        ("curated_fill", sorted(fill_rows)),
+        ("compounds", sorted(comp_rows)),
+        ("variants", sorted(var_rows)),
+    ]
+
     # Google Drive 등 동기화 폴더에서 잠금 충돌을 피하려고 임시 폴더에서 만든 뒤 복사
     tmp = Path(tempfile.mkdtemp(prefix="hanja_build_")) / OUT_PATH.name
-    with closing(sqlite3.connect(tmp)) as db, db:
-        db.executescript("""
-            CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
-            CREATE TABLE chars (hanja TEXT PRIMARY KEY, hun TEXT, eum TEXT, meaning TEXT,
-                                radical TEXT, strokes INTEGER) WITHOUT ROWID;
-            CREATE TABLE curated_fill (hanja TEXT PRIMARY KEY, radical TEXT, strokes INTEGER) WITHOUT ROWID;
-            CREATE TABLE compounds (word TEXT PRIMARY KEY, reading TEXT, note TEXT) WITHOUT ROWID;
-            CREATE TABLE variants (hanja TEXT PRIMARY KEY, trad TEXT, jold TEXT, simp TEXT, jnew TEXT,
-                                   other TEXT) WITHOUT ROWID;
-        """)
-        db.executemany("INSERT INTO meta VALUES (?, ?)", [
-            ("libhangul_commit", LIBHANGUL_COMMIT),
-            ("unihan_version", "18.0.0"),
-            ("license", "libhangul hanja.txt: 3-Clause BSD, (c) 2005, 2006 Choe Hwanjin. "
-                        "Unihan: Unicode License v3, (c) Unicode, Inc."),
-        ])
-        db.executemany("INSERT INTO chars VALUES (?, ?, ?, ?, ?, ?)", sorted(char_rows))
-        db.executemany("INSERT INTO curated_fill VALUES (?, ?, ?)", sorted(fill_rows))
-        db.executemany("INSERT INTO compounds VALUES (?, ?, ?)", sorted(comp_rows))
-        db.executemany("INSERT INTO variants VALUES (?, ?, ?, ?, ?, ?)", sorted(var_rows))
-    with closing(sqlite3.connect(tmp)) as db:
-        db.execute("VACUUM")
+    with tmp.open("w", encoding="utf-8", newline="\n") as out:
+        for name, rows in sections:
+            out.write(f"[{name}]\n")
+            for row in rows:
+                out.write("\t".join(_clean(v) for v in row) + "\n")
     shutil.copyfile(tmp, OUT_PATH)
     shutil.rmtree(tmp.parent, ignore_errors=True)
 
