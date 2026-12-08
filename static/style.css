@@ -1,0 +1,496 @@
+/**
+ * Paperdana 簡易字典 (hanja) - 스타일시트
+ *
+ * - 풀이 팝업 외형·질감(한지 텍스처)·경계 보정은 코어 .addon-floating-popover.paperdana-floating-surface를 따르고,
+ *   내부 배치와 여백만 .addon-hanja-* 네임스페이스로 정의합니다.
+ * - 논문 독서를 방해하지 않도록 과도한 강조색이나 두꺼운 테두리를 배제합니다.
+ */
+
+/* 서체: 한글 UI는 코어 본문 서체(--font-sans), 한자 표제·한자어·이체자는 코어 명조 스택(--font-serif) */
+.addon-hanja-char-glyph,
+.addon-hanja-word,
+.addon-hanja-var-glyph {
+  font-family: var(--font-serif, 'Noto Serif CJK KR', 'Noto Serif KR', 'KoPubWorld Batang', 'AppleMyungjo', 'Batang', serif);
+}
+
+/* 코어 공용 팝오버 내부 레이아웃 */
+.addon-floating-popover.addon-hanja-pop-host {
+  width: 296px;
+  max-height: min(360px, calc(100vh - 24px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  box-sizing: border-box;
+  user-select: text;
+}
+
+.addon-hanja-pop-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+
+.addon-hanja-comp {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle, var(--border-color, rgba(147, 161, 161, 0.18)));
+}
+
+.addon-hanja-comp-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.addon-hanja-word {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-bright, var(--text-primary, #93a1a1));
+}
+
+.addon-hanja-reading {
+  font-size: 12px;
+  color: var(--accent-blue, #268bd2);
+  font-weight: 500;
+}
+
+.addon-hanja-comp-tag {
+  font-size: 10.5px;
+  color: var(--text-secondary, #93a1a1);
+  border: 1px solid var(--border-subtle, var(--border-color, rgba(147, 161, 161, 0.3)));
+  border-radius: 4px;
+  padding: 0 4px;
+  line-height: 1.5;
+}
+
+.addon-hanja-meaning {
+  font-size: 11.5px;
+  color: var(--text-secondary, #93a1a1);
+}
+
+.addon-hanja-char-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.addon-hanja-char-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.addon-hanja-char-glyph {
+  font-size: 22px;
+  line-height: 1.15;
+  font-weight: 600;
+  color: var(--text-bright, var(--text-primary, #93a1a1));
+  min-width: 28px;
+  text-align: center;
+}
+
+.addon-hanja-char-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.addon-hanja-huneum {
+  font-size: 12.5px;
+  color: var(--text-primary, #839496);
+  margin-right: 6px;
+}
+
+.addon-hanja-huneum strong {
+  color: var(--accent-blue, #268bd2);
+  font-weight: 600;
+}
+
+.addon-hanja-rad {
+  font-size: 11px;
+  color: var(--text-muted, #586e75);
+}
+
+.addon-hanja-char-desc {
+  font-size: 11px;
+  color: var(--text-secondary, #93a1a1);
+  margin-top: 1px;
+}
+
+.addon-hanja-pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 6px;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border-subtle, var(--border-color, rgba(147, 161, 161, 0.18)));
+}
+
+.addon-hanja-pop-foot.is-compact {
+  justify-content: flex-end;
+}
+
+.addon-hanja-foot-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted, #586e75);
+}
+
+.addon-hanja-foot-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.addon-hanja-foot-label {
+  font-size: 10.5px;
+  color: var(--text-muted, #586e75);
+}
+
+.addon-hanja-naver-link {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  font-size: 11px;
+  color: var(--text-secondary, #93a1a1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.addon-hanja-naver-link:hover {
+  color: var(--accent-blue, #268bd2);
+}
+
+/* ── 우측 인스펙터 통합 작업 뷰 ── */
+.addon-hanja-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  font-size: 12px;
+  color: var(--text-primary, #839496);
+}
+
+.addon-hanja-quick-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-secondary, rgba(128, 128, 128, 0.06));
+  border: 1px solid var(--border-subtle, var(--border-color, rgba(147, 161, 161, 0.2)));
+}
+
+.addon-hanja-quick-toggle-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #839496);
+}
+
+.addon-hanja-search-stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.addon-hanja-quick-res {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.addon-hanja-search-bar {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 1px; /* 포커스 링이 잘리지 않도록 여유 확보 */
+}
+
+.addon-hanja-search-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.addon-hanja-input-sm {
+  flex: 1;
+  width: 100%;
+  font-size: 12px;
+  padding: 6px 26px 6px 8px;
+}
+
+.addon-hanja-search-clear {
+  position: absolute;
+  right: 6px;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--text-muted, #586e75);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+
+.addon-hanja-search-clear:hover {
+  color: var(--text-primary, #839496);
+}
+
+.addon-hanja-hint,
+.addon-hanja-empty {
+  font-size: 11.5px;
+  color: var(--text-muted, #586e75);
+  padding: 4px 0;
+}
+
+/* ── 설정 화면: 명사형 라벨 + i 툴팁, 색은 currentColor·테마 변수만 사용 ── */
+.pd-addon-settings { padding: 16px; display: flex; flex-direction: column; gap: 20px; }
+.pd-addon-group { display: flex; flex-direction: column; gap: 10px; }
+.pd-addon-group-header { padding-bottom: 8px; border-bottom: 1px solid var(--border-color, rgba(128, 128, 128, 0.25)); }
+.pd-addon-group-title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.pd-addon-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 14px; border-radius: 8px;
+  background: var(--bg-secondary, rgba(128, 128, 128, 0.06));
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+}
+.pd-addon-title { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.pd-addon-tip {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 15px; height: 15px; border-radius: 50%; font-size: 10px; font-weight: 700;
+  color: var(--text-muted, #6b7280); border: 1px solid rgba(128, 128, 128, 0.35); cursor: help;
+}
+.pd-addon-tip-bubble {
+  position: fixed; left: 0; top: 0; width: max-content; max-width: 230px; padding: 6px 8px;
+  border-radius: 6px; background: rgba(17, 24, 39, 0.94); color: #f9fafb;
+  font-size: 11px; font-weight: 400; line-height: 1.4; opacity: 0; pointer-events: none;
+  z-index: 100000; transition: opacity 0.1s;
+}
+.pd-addon-tip-bubble.is-on { opacity: 1; }
+
+/* ── 漢字 수첩 · 최근 기록 ── */
+.addon-hanja-star {
+  margin-left: auto;
+  flex-shrink: 0;
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
+  color: var(--text-secondary, #93a1a1);
+  opacity: 0.55;
+}
+
+.addon-hanja-star:hover,
+.addon-hanja-star:focus-visible {
+  opacity: 1;
+}
+
+.addon-hanja-star.is-saved {
+  color: var(--accent-yellow, #b58900);
+  opacity: 1;
+}
+
+.addon-hanja-star:disabled {
+  cursor: wait;
+}
+
+.addon-hanja-vocab {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-primary, #839496);
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.addon-hanja-vocab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.addon-hanja-vocab-scope {
+  display: inline-flex;
+  border: 1px solid var(--border-color, rgba(147, 161, 161, 0.28));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.addon-hanja-vocab-scope button,
+.addon-hanja-vocab-export {
+  background: none;
+  border: none;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--text-secondary, #93a1a1);
+  cursor: pointer;
+}
+
+.addon-hanja-vocab-scope button.is-active {
+  background: var(--bg-secondary, #073642);
+  color: var(--text-bright, var(--text-primary, #93a1a1));
+  font-weight: 600;
+}
+
+.addon-hanja-vocab-scope button:disabled,
+.addon-hanja-vocab-export:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.addon-hanja-vocab-export {
+  border: 1px solid var(--border-color, rgba(147, 161, 161, 0.28));
+  border-radius: 6px;
+}
+
+.addon-hanja-vocab-meta {
+  font-size: 11px;
+  color: var(--text-secondary, #93a1a1);
+}
+
+.addon-hanja-vocab-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.addon-hanja-vocab-item {
+  position: relative;
+  padding: 8px 22px 8px 0;
+  border-bottom: 1px solid var(--border-subtle, var(--border-color, rgba(147, 161, 161, 0.18)));
+  cursor: pointer;
+}
+
+.addon-hanja-vocab-item:hover .addon-hanja-word {
+  color: var(--accent-blue, #268bd2);
+}
+
+.addon-hanja-vocab-main {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.addon-hanja-vocab-paper {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--text-secondary, #93a1a1);
+  opacity: 0.85;
+}
+
+.addon-hanja-jump-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--text-secondary, #93a1a1);
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.addon-hanja-jump-link:hover {
+  color: var(--accent-blue, #268bd2);
+}
+
+.addon-hanja-vocab-del {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  background: none;
+  border: none;
+  font-size: 11px;
+  color: var(--text-secondary, #93a1a1);
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+.addon-hanja-vocab-del:hover {
+  opacity: 1;
+}
+
+/* ── 이체자 ── */
+.addon-hanja-char-via {
+  font-size: 11px;
+  color: var(--accent-blue, #268bd2);
+}
+
+.addon-hanja-char-var {
+  font-size: 10.5px;
+  color: var(--text-secondary, #93a1a1);
+  opacity: 0.85;
+}
+
+.addon-hanja-var-glyph {
+  font-size: 12.5px;
+  color: var(--text-primary, #839496);
+}
+
+/* ── 수첩 | 최근 탭 ── */
+.addon-hanja-vocab-views {
+  display: flex;
+  gap: 14px;
+  border-bottom: 1px solid var(--border-subtle, var(--border-color, rgba(147, 161, 161, 0.18)));
+}
+
+.addon-hanja-vocab-views button {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 4px 0 6px;
+  margin-bottom: -1px;
+  font-size: 12.5px;
+  color: var(--text-secondary, #93a1a1);
+  cursor: pointer;
+}
+
+.addon-hanja-vocab-views button.is-active {
+  color: var(--text-bright, var(--text-primary, #93a1a1));
+  border-bottom-color: var(--accent-blue, #268bd2);
+  font-weight: 600;
+}
+
+.addon-hanja-vocab-clear {
+  background: none;
+  border: 1px solid var(--border-color, rgba(147, 161, 161, 0.28));
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--text-secondary, #93a1a1);
+  cursor: pointer;
+}
+
+.addon-hanja-vocab-clear:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.addon-hanja-vocab-item .addon-hanja-star {
+  margin-left: 0;
+}
