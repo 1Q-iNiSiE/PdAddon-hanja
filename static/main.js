@@ -1,5 +1,5 @@
 /*!
- * 簡易字典 (hanja v0.1.2) - MIT License, Copyright (c) 2026 Hakata
+ * 簡易字典 (hanja v0.1.3) - MIT License, Copyright (c) 2026 Hakata
  * Dictionary data derived from:
  * - libhangul (data/hanja/hanja.txt): Copyright (c) 2005, 2006 Choe Hwanjin (3-Clause BSD License)
  * - Unicode Unihan Database 18.0.0: Copyright (c) 1991-2026 Unicode, Inc. (Unicode License v3)
@@ -20,7 +20,7 @@
 
 let __hanjaApi = null;
 const __HANJA_ADDON_ID = 'hanja';
-const __HANJA_VERSION = '0.1.2'; // tools/bump_version.py가 addon.json과 동기화
+const __HANJA_VERSION = '0.1.3'; // tools/bump_version.py가 addon.json과 동기화
 const __HANJA_NAVER_URL = 'https://hanja.dict.naver.com/#/search?query=';
 const __HANJA_CJK_RE = new RegExp('[\\u2E80-\\u2FD5\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF]');
 
@@ -70,6 +70,13 @@ function __hanjaNorm(text) {
 function __hanjaCanWrite() {
   if (!__hanjaApi || typeof __hanjaApi.canWrite !== 'function') return true;
   return !!__hanjaApi.canWrite();
+}
+
+function __hanjaIsActive() {
+  if (typeof window !== 'undefined' && window.Addons && typeof window.Addons.isActive === 'function') {
+    return !!window.Addons.isActive(__HANJA_ADDON_ID);
+  }
+  return !!__hanjaApi;
 }
 
 function __hanjaIcon(name, size) {
@@ -1191,6 +1198,7 @@ function __hanjaRenderLookupContent(targetContainer, rawText, data, opts) {
 
 // ── 코어 공용 팝오버를 이용한 한자 드래그 풀이 ────────────────────────────
 async function __hanjaShowLookupPopover(rawInput, rect, paperCtx) {
+  if (!__hanjaIsActive()) return;
   if (!__hanjaApi || !__hanjaApi.popover || typeof __hanjaApi.popover.open !== 'function') return;
   if (__hanjaSettings.auto_selection_tooltip === 'false') return;
 
@@ -1328,6 +1336,7 @@ function __hanjaBindTopDocEvents() {
   };
 
   const checkSelection = () => {
+    if (!__hanjaIsActive()) return;
     const info = __hanjaExtractTopSelection();
     if (!info || !info.text) return;
     if (!__HANJA_CJK_RE.test(__hanjaNorm(info.text))) return;
@@ -1335,6 +1344,10 @@ function __hanjaBindTopDocEvents() {
   };
 
   const onDown = (ev) => {
+    if (!__hanjaIsActive()) {
+      __hanjaDocDragArmed = false;
+      return;
+    }
     recordPointer(ev);
     if (__hanjaIsIgnoredTarget(ev.target)) {
       __hanjaDocDragArmed = false;
@@ -1344,6 +1357,10 @@ function __hanjaBindTopDocEvents() {
   };
 
   const onUp = (ev) => {
+    if (!__hanjaIsActive()) {
+      __hanjaDocDragArmed = false;
+      return;
+    }
     recordPointer(ev);
     if (!__hanjaDocDragArmed) return;
     __hanjaDocDragArmed = false;
@@ -1352,6 +1369,7 @@ function __hanjaBindTopDocEvents() {
   };
 
   const onKeyUp = (ev) => {
+    if (!__hanjaIsActive()) return;
     if (!ev.shiftKey) return;
     if (__hanjaIsIgnoredTarget(ev.target)) return;
     setTimeout(checkSelection, 20);

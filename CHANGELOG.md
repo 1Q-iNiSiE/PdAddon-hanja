@@ -1,3 +1,6 @@
+## 0.1.3
+- 애드온 비활성 상태에서 PDF 바깥 드래그 리스너가 불필요하게 동작하지 않도록 보완.
+
 ## 0.1.2
 - 앱 정보(`README.md`)에 사전 데이터 출처(libhangul · Unicode Unihan 18.0.0) 및 라이선스 명시.
 - ZIP 설치 시에도 서드파티 라이선스 전문이 남도록 `THIRD_PARTY_NOTICES.txt` 동봉.
