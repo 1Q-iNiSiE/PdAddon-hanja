@@ -22,4 +22,5 @@
 - 애드온 코드: MIT License (Copyright (c) 2026 Hakata)
 - 한자 훈·음 및 한자어 독음 데이터: [libhangul](https://github.com/libhangul/libhangul) (`data/hanja/hanja.txt`) — 3-Clause BSD License, Copyright (c) 2005, 2006 Choe Hwanjin
 - 부수·획수·영어 뜻·이체자 데이터: [Unicode Unihan Database 18.0.0](https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip) — Unicode License v3, Copyright © 1991-2026 Unicode, Inc.
+- 아이콘 서체: Slideyouran (演示悠然小楷) — SIL Open Font License 1.1, Copyright 2019–2020 The SlideFont Project Authors (렌더링된 `icon.png`만 포함, 폰트 파일 미포함)
 - 전문은 애드온 폴더 내 `THIRD_PARTY_NOTICES.txt` 및 저장소 `LICENSE`에서 확인할 수 있습니다.

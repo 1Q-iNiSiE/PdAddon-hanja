@@ -1,3 +1,7 @@
+## 0.1.5
+- 레일(16px) 시인성을 높이기 위해 Slideyouran(演示悠然小楷) 서체 기반 버건디·금박 `字` 아이콘으로 교체.
+- `README.md`, `THIRD_PARTY_NOTICES.txt`, `LICENSE`에 아이콘 서체(SIL OFL 1.1) 출처 명시.
+
 ## 0.1.4
 - 애드온 아이콘을 고전 양장 자전 스타일의 투명 PNG(`icon.png`)로 교체.
 

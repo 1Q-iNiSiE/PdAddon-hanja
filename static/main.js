@@ -1,5 +1,5 @@
 /*!
- * 簡易字典 (hanja v0.1.4) - MIT License, Copyright (c) 2026 Hakata
+ * 簡易字典 (hanja v0.1.5) - MIT License, Copyright (c) 2026 Hakata
  * Dictionary data derived from:
  * - libhangul (data/hanja/hanja.txt): Copyright (c) 2005, 2006 Choe Hwanjin (3-Clause BSD License)
  * - Unicode Unihan Database 18.0.0: Copyright (c) 1991-2026 Unicode, Inc. (Unicode License v3)
@@ -20,7 +20,7 @@
 
 let __hanjaApi = null;
 const __HANJA_ADDON_ID = 'hanja';
-const __HANJA_VERSION = '0.1.4'; // tools/bump_version.py가 addon.json과 동기화
+const __HANJA_VERSION = '0.1.5'; // tools/bump_version.py가 addon.json과 동기화
 const __HANJA_NAVER_URL = 'https://hanja.dict.naver.com/#/search?query=';
 const __HANJA_CJK_RE = new RegExp('[\\u2E80-\\u2FD5\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF]');
 
