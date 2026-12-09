@@ -26,7 +26,7 @@ REQUIRED_FIELDS = ["id", "name", "version", "description", "icon", "author", "ap
 SVG_SAFE_TAGS = {"path", "circle", "rect", "line", "polyline", "polygon", "ellipse"}
 
 # ZIP 패키징 시 배제할 개발 전용 및 OS 임시 파일/폴더
-EXCLUDE_DIRS = {"__pycache__", ".git", ".github", ".venv", ".vscode", "stubs", "dist", ".pytest_cache", "tempimg01", "tools", "tests"}
+EXCLUDE_DIRS = {"__pycache__", ".git", ".github", ".venv", ".vscode", "stubs", "dist", ".pytest_cache", "tempimg01", "temp", "tools", "tests"}
 EXCLUDE_FILES = {"package.py", "public_manifest.txt", ".DS_Store", "Thumbs.db", ".gitignore", ".gitattributes"}
 EXCLUDE_EXTS = {".pyc", ".pyo", ".tmp", ".d.ts"}
 

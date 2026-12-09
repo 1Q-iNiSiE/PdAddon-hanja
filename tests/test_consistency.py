@@ -31,9 +31,9 @@ class VersionTest(unittest.TestCase):
     def test_manifest_identity(self):
         self.assertEqual(MANIFEST["id"], "hanja")
         self.assertEqual(MANIFEST["name"], "簡易字典")
-        self.assertEqual(MANIFEST["icon"], "icon.svg")
+        self.assertEqual(MANIFEST["icon"], "icon.png")
         self.assertNotIn("reader_toolbar", MANIFEST.get("entries", {}))
-        self.assertTrue((ROOT / "static" / "icon.svg").is_file())
+        self.assertTrue((ROOT / "static" / "icon.png").is_file())
 
     def test_readme_sections(self):
         # README는 제목 없이 고정 6개 섹션으로 구성한다

@@ -172,6 +172,12 @@
   flex-shrink: 0;
 }
 
+.addon-hanja-foot-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .addon-hanja-foot-label {
   font-size: 10.5px;
   color: var(--text-muted);
