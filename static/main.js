@@ -1,7 +1,8 @@
 /*!
- * 簡易字典 (hanja v0.1.1) - MIT License, Copyright (c) 2026 Hakata
- * Hanja dictionary data (data/hanja_db.json, served via /dict) derived from libhangul (data/hanja/hanja.txt):
- * Copyright (c) 2005, 2006 Choe Hwanjin. All rights reserved. (3-Clause BSD License)
+ * 簡易字典 (hanja v0.1.2) - MIT License, Copyright (c) 2026 Hakata
+ * Dictionary data derived from:
+ * - libhangul (data/hanja/hanja.txt): Copyright (c) 2005, 2006 Choe Hwanjin (3-Clause BSD License)
+ * - Unicode Unihan Database 18.0.0: Copyright (c) 1991-2026 Unicode, Inc. (Unicode License v3)
  */
 /**
  * Paperdana 簡易字典 (hanja) - 프론트엔드 모듈 (API v1)
@@ -19,7 +20,7 @@
 
 let __hanjaApi = null;
 const __HANJA_ADDON_ID = 'hanja';
-const __HANJA_VERSION = '0.1.1'; // tools/bump_version.py가 addon.json과 동기화
+const __HANJA_VERSION = '0.1.2'; // tools/bump_version.py가 addon.json과 동기화
 const __HANJA_NAVER_URL = 'https://hanja.dict.naver.com/#/search?query=';
 const __HANJA_CJK_RE = new RegExp('[\\u2E80-\\u2FD5\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF]');
 

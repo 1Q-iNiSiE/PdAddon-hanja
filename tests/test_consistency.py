@@ -36,10 +36,13 @@ class VersionTest(unittest.TestCase):
         self.assertTrue((ROOT / "static" / "icon.svg").is_file())
 
     def test_readme_sections(self):
-        # README는 제목 없이 고정 5개 섹션으로만 구성한다
+        # README는 제목 없이 고정 6개 섹션으로 구성한다
         heads = re.findall(r"^## (.+)$", README, re.M)
-        self.assertEqual(heads, ["하는 일", "쓰는 법", "밖으로 보내는 것", "서재 파일을 바꾸는지", "비용 · 계정"])
+        self.assertEqual(heads, ["하는 일", "쓰는 법", "밖으로 보내는 것", "서재 파일을 바꾸는지", "비용 · 계정", "출처 · 라이선스"])
         self.assertTrue(README.startswith("## 하는 일"))
+        self.assertIn("libhangul", README)
+        self.assertIn("Unihan", README)
+        self.assertTrue((ROOT / "THIRD_PARTY_NOTICES.txt").is_file())
 
     def test_changelog_top_entry(self):
         # CHANGELOG는 제목 없이 '## 주.부.수' 항목으로만 묶고, 맨 위가 현재 버전과 같은 마이너여야 한다

@@ -17,3 +17,9 @@
 
 ## 비용 · 계정
 없음
+
+## 출처 · 라이선스
+- 애드온 코드: MIT License (Copyright (c) 2026 Hakata)
+- 한자 훈·음 및 한자어 독음 데이터: [libhangul](https://github.com/libhangul/libhangul) (`data/hanja/hanja.txt`) — 3-Clause BSD License, Copyright (c) 2005, 2006 Choe Hwanjin
+- 부수·획수·영어 뜻·이체자 데이터: [Unicode Unihan Database 18.0.0](https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip) — Unicode License v3, Copyright © 1991-2026 Unicode, Inc.
+- 전문은 애드온 폴더 내 `THIRD_PARTY_NOTICES.txt` 및 저장소 `LICENSE`에서 확인할 수 있습니다.
