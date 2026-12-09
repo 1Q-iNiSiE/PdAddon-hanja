@@ -509,26 +509,16 @@
   line-height: 1.55;
 }
 
-/* ── 설정 패널 (코어 .settings-row 기반) ── */
+/* ── 설정 패널 (코어 .settings-side-panel.ssp-detail.addon-panel 기반) ── */
 .addon-hanja-settings {
   display: flex;
   flex-direction: column;
 }
 
-.addon-hanja-set-row .settings-row-label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.addon-hanja-set-desc {
-  font-size: 11px;
-  color: var(--text-dim);
-  line-height: 1.4;
-}
-
 .addon-hanja-set-reset {
-  margin-top: 0.85rem;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   justify-content: flex-end;
 }

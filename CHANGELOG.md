@@ -1,3 +1,7 @@
+## 0.1.6
+- 풀이 팝업(`네이버 사전`) 및 수첩·기록 바로가기 링크 아이콘을 코어 내장 `external-link`로 교체.
+- 설정 패널과 인스펙터에 코어 공식 래퍼(`.settings-side-panel.ssp-detail.addon-panel`, `.settings-rows-group`)를 적용해 여백과 스위치 정렬을 복구.
+
 ## 0.1.5
 - 레일(16px) 시인성을 높이기 위해 Slideyouran(演示悠然小楷) 서체 기반 버건디·금박 `字` 아이콘으로 교체.
 - `README.md`, `THIRD_PARTY_NOTICES.txt`, `LICENSE`에 아이콘 서체(SIL OFL 1.1) 출처 명시.

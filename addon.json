@@ -1,7 +1,7 @@
 {
   "id": "hanja",
   "name": "簡易字典",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "한자를 드래그하면 뜻과 음을 알려줍니다.",
   "icon": "icon.png",
   "author": "Hakata",

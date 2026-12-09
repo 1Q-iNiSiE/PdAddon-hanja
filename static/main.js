@@ -1,5 +1,5 @@
 /*!
- * 簡易字典 (hanja v0.1.5) - MIT License, Copyright (c) 2026 Hakata
+ * 簡易字典 (hanja v0.1.6) - MIT License, Copyright (c) 2026 Hakata
  * Dictionary data derived from:
  * - libhangul (data/hanja/hanja.txt): Copyright (c) 2005, 2006 Choe Hwanjin (3-Clause BSD License)
  * - Unicode Unihan Database 18.0.0: Copyright (c) 1991-2026 Unicode, Inc. (Unicode License v3)
@@ -20,7 +20,7 @@
 
 let __hanjaApi = null;
 const __HANJA_ADDON_ID = 'hanja';
-const __HANJA_VERSION = '0.1.5'; // tools/bump_version.py가 addon.json과 동기화
+const __HANJA_VERSION = '0.1.6'; // tools/bump_version.py가 addon.json과 동기화
 const __HANJA_NAVER_URL = 'https://hanja.dict.naver.com/#/search?query=';
 const __HANJA_CJK_RE = new RegExp('[\\u2E80-\\u2FD5\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF]');
 
@@ -640,7 +640,7 @@ function __hanjaMountWorkspace(container, opts) {
     const isDragOn = __hanjaSettings.auto_selection_tooltip !== 'false';
 
     container.innerHTML = `
-      <div class="addon-hanja-workspace">
+      <div class="settings-side-panel ssp-detail addon-panel addon-hanja addon-hanja-workspace">
         <div class="addon-hanja-toggle-row">
           <span class="addon-hanja-toggle-label">드래그 팝업</span>
           <button type="button"
@@ -944,7 +944,7 @@ function __hanjaMountWorkspace(container, opts) {
         contextLine.hidden = true;
       }
 
-      const linkIcon = __hanjaIcon('arrow-up-right', 11);
+      const linkIcon = __hanjaIcon('external-link', 11);
       const delIcon = __hanjaIcon('x', 13);
 
       const metaLine = (it) => {
@@ -1147,7 +1147,7 @@ function __hanjaRenderLookupContent(targetContainer, rawText, data, opts) {
       : `<div class="addon-hanja-empty">내장 옥편에 없는 글자입니다.</div>`)
     : '';
 
-  const extIcon = __hanjaIcon('arrow-up-right', 11);
+  const extIcon = __hanjaIcon('external-link', 11);
 
   targetContainer.innerHTML = `
     <div class="addon-hanja-pop-body">
@@ -1446,7 +1446,7 @@ Paperdana.addons.define('hanja', (api) => {
     },
 
     settingsPanel: {
-      // 코어 공식 .settings-row / .pd-switch 규칙 사용
+      // 코어 공식 애드온(ocr · crossread)과 동일한 .settings-side-panel.ssp-detail.addon-panel 구조
       render: async (container, handle) => {
         const settings = await api.settings.get();
         const DEFAULTS = {
@@ -1460,11 +1460,11 @@ Paperdana.addons.define('hanja', (api) => {
         __hanjaSettings.auto_selection_tooltip = cur.auto_selection_tooltip;
         __hanjaSettings.record_history = cur.record_history;
 
-        const switchRow = (key, title, desc, on) => `
-          <div class="settings-row addon-hanja-set-row">
+        const info = (label, tip) => `<span class="settings-row-info" tabindex="0" role="img" aria-label="${label} 설명" data-tooltip="${tip}">${__hanjaIcon('info', 13)}</span>`;
+        const switchRow = (key, title, tip, on) => `
+          <div class="settings-row">
             <div class="settings-row-label">
-              <span class="settings-row-title">${title}</span>
-              <span class="addon-hanja-set-desc">${desc}</span>
+              <span class="settings-row-title"><span>${title}</span>${info(title, tip)}</span>
             </div>
             <div class="settings-row-control">
               <button type="button" class="pd-switch ${on ? 'is-on' : ''}" role="switch"
@@ -1475,9 +1475,11 @@ Paperdana.addons.define('hanja', (api) => {
           </div>`;
 
         container.innerHTML = `
-          <div class="addon-hanja-settings">
-            ${switchRow('auto_selection_tooltip', '드래그 팝업', 'PDF나 서지 화면에서 한자를 드래그하면 훈·음 팝업을 띄웁니다.', cur.auto_selection_tooltip === 'true')}
-            ${switchRow('record_history', '조회 기록', '드래그해 찾은 한자를 최근 기록에 남깁니다.', cur.record_history === 'true')}
+          <div class="settings-side-panel ssp-detail addon-panel addon-hanja addon-hanja-settings">
+            <div class="settings-rows-group">
+              ${switchRow('auto_selection_tooltip', '드래그 팝업', 'PDF나 서지 화면에서 한자를 드래그하면 훈·음 팝업을 띄웁니다.', cur.auto_selection_tooltip === 'true')}
+              ${switchRow('record_history', '조회 기록', '드래그해 찾은 한자를 최근 기록에 남깁니다.', cur.record_history === 'true')}
+            </div>
             <div class="addon-hanja-set-reset">
               <button type="button" class="btn btn-secondary btn-sm" id="btnResetSettings">기본값 복원</button>
             </div>
