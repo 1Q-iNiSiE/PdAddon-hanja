@@ -1,10 +1,11 @@
 {
   "id": "hanja",
   "name": "簡易字典",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "한자를 드래그하면 뜻과 음을 알려줍니다.",
   "icon": "icon.png",
-  "author": "Hakata",
+  "author": "博多",
+  "categories": ["language"],
   "license": "MIT",
   "repository": "https://github.com/1Q-iNiSiE/PdAddon-hanja",
   "api_version": 1,

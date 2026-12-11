@@ -31,6 +31,8 @@ class VersionTest(unittest.TestCase):
     def test_manifest_identity(self):
         self.assertEqual(MANIFEST["id"], "hanja")
         self.assertEqual(MANIFEST["name"], "簡易字典")
+        self.assertEqual(MANIFEST["author"], "博多")
+        self.assertEqual(MANIFEST["categories"], ["language"])
         self.assertEqual(MANIFEST["icon"], "icon.png")
         self.assertNotIn("reader_toolbar", MANIFEST.get("entries", {}))
         self.assertTrue((ROOT / "static" / "icon.png").is_file())

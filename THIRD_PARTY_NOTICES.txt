@@ -1,8 +1,8 @@
 Third-Party Open Source Dictionary Data Notices
 ================================================================================
 
-This add-on ("簡易字典" / hanja) is licensed under the MIT License
-(Copyright (c) 2026 Hakata) and bundles dictionary data derived from the
+This add-on ("簡易字典" / hanja) is licensed under the MIT License and bundles
+dictionary data derived from the
 following third-party open-source projects:
 
 1. libhangul (data/hanja/hanja.txt)
